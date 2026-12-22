@@ -156,7 +156,8 @@ Recorded so nobody goes looking for things that were removed on purpose.
 - Removed stacks: `prod/azure` (Azure resources already gone), `local/`,
   `terraform_cloud/`, `dev/sentinel`, `dev/console`, `example/`.
 - Minecraft upgraded from 1.16.5 to 26.4.1. The 1.16.5 world is kept in
-  `s3://lv-426-minecraft-bucket/_pre-upgrade/` until sign-off. The older
+  `s3://lv-426-minecraft-bucket/_pre-upgrade/` until sign-off, then deleted
+  when the owner signed off the same evening. The older
   `_pre-rebuild/` copy of the same world was deleted as redundant.
 - Old S3 state backend deleted: bucket `lv-426-terraform-state` (state for
   `dev/das-minecraft`, `prod/abcd`, `prod/azure`, `example`) and DynamoDB

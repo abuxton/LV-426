@@ -209,10 +209,13 @@ release". An older client is refused with an "outdated" message.
 
 **Rolling back after cutover** loses anything played since. Stop the server,
 copy `_pre-upgrade/` back over the bucket root from an admin session, set
-`mc_version = "1.16.5"` and `java_xmx = "2G"`, and replace the instance.
-Keep `_pre-upgrade/` until the owner signs off. The old directory
-`server-1.16.5/` lasts only until the instance is next replaced, and a rebuild
-test replaces it, so `_pre-upgrade/` is the rollback that counts.
+`mc_version` back to the old version (it needs a `local.java_versions` entry),
+and replace the instance. Keep `_pre-upgrade/` until the owner signs off, then
+delete it. A rebuild test replaces the instance, so `_pre-upgrade/` is the only
+rollback that counts.
+
+The 1.16.5 to 26.4.1 upgrade was signed off on 2026-12-22 and its
+`_pre-upgrade/` copy was deleted, so there is no rollback to 1.16.5 any more.
 
 ## Rolling back to the old server
 

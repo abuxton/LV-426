@@ -15,8 +15,8 @@ files: [.github/**, .pre-commit-config.yaml, .tflint.hcl, Brewfile]
   by: claude
 - [x] Tool list for a fresh Mac {#ci-brewfile}
   by: claude
-- [ ] Rename the default branch from master to main {#ci-main-branch}
-  from: roadmap
+- [x] Rename the default branch from master to main {#ci-main-branch}
+  by: claude
   tech: after the cleanup PR merges: GitHub branch rename (keeps redirects, retargets open PRs), workflow push trigger master→main, local clones `git branch -m master main && git fetch origin && git branch -u origin/main main && git remote set-head origin -a`
 
 ## Keep the abcdevelopment.co.uk DNS and mail safe {#dns}
@@ -77,8 +77,8 @@ files: [terraform/minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
 - [x] Owner plays 30 minutes on the upgraded server; memory and lag checked {#upgrade-soak}
   by: claude
   tech: tasks 5.3 and 7.1
-- [ ] Delete the 1.16.5 leftovers after the owner signs off {#upgrade-cleanup}
-  from: roadmap
+- [x] Delete the 1.16.5 leftovers after the owner signs off {#upgrade-cleanup}
+  by: claude
   tech: /opt/minecraft/server-1.16.5 went with the old instance; _pre-upgrade/ in S3 remains (task 7.3)
 
 ## Approve the switch to the new server {#signoff}
