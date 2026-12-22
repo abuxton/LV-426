@@ -1,13 +1,10 @@
-tap "caskroom/cask"
-tap "homebrew/bundle"
-tap "homebrew/cask"
-tap "homebrew/core"
-brew "aws-shell"
+# Tools for working on LV-426: brew bundle
+# tflint is not in Homebrew any more: install the release binary from
+# https://github.com/terraform-linters/tflint/releases into ~/.local/bin
+tap "hashicorp/tap"
+brew "hashicorp/tap/terraform"
 brew "awscli"
-brew "curl"
-brew "ec2-ami-tools"
-brew "ec2-api-tools"
-brew "tfenv"
-brew "terragrunt"
-cask "docker"
-cask "vagrant"
+brew "gh"
+brew "pre-commit"
+brew "shellcheck"
+cask "session-manager-plugin"
