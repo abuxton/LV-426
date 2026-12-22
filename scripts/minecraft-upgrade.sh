@@ -133,6 +133,8 @@ start_server() { # start_server UNIT DIR VERSION [extra server args...]
   fi
   run runuser -u minecraft -- mkfifo "$fifo"
   log_info "starting $ver in $dir as $unit ($java)"
+  # The inner script is expanded by the child bash, not here.
+  # shellcheck disable=SC2016
   run systemd-run --unit="$unit" --uid=minecraft --gid=minecraft \
     --property=WorkingDirectory="$dir" --property=MemoryMax=3600M \
     /bin/bash -c 'exec 3<>"$1"; shift; "$@" <&3; echo $? > .exitcode' _ \
