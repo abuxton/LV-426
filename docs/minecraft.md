@@ -78,7 +78,25 @@ From your Mac, without a shell session (`scripts/`, each has `--help`):
 | `scripts/minecraft-audit.sh` | Lists the whitelist, ops, bans and access settings, plus recent joins, refusals and admin actions. Read-only. |
 | `scripts/minecraft-backup-check.sh` | Compares the server with the bucket: files not yet backed up, and stale objects. `--delete-stale` removes the stale ones after you confirm. |
 | `scripts/minecraft-drift-check.sh` | Compares the live systemd units with what the Terraform bootstrap would write. |
+| `scripts/minecraft-power.sh status\|on\|off` | Turns the server off and on (see below). |
 | `scripts/minecraft-upgrade.sh` | Upgrades the game version (see below). Runs on the server. |
+
+## Turning the server off and on
+
+The server doesn't need to run when nobody plays. Turn it off between play
+sessions or over holidays, and turn it back on when it's needed:
+
+```bash
+scripts/minecraft-power.sh status   # running or stopped, version, players online
+scripts/minecraft-power.sh off      # refuses if anyone is online; saves, backs up, checks the backup, stops the instance
+scripts/minecraft-power.sh on       # starts the instance and waits until players can join (about 2 minutes)
+```
+
+The address, `mc.abcdevelopment.co.uk`, and the IP stay the same. While the
+server is off, you pay only for its 20 GB disk (about $1.90 a month) and the
+Elastic IP (about $3.60 a month), instead of about $30 a month. Terraform
+doesn't track whether the instance is running, so `terraform plan` stays clean
+either way.
 
 ## Backups
 
