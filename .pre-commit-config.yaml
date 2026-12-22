@@ -1,41 +1,31 @@
-# SKIP=<id> <id> git commit -m "foo"
-# git commit -m "bar" --no-verify #skip all
+# Run on demand: pre-commit run --all-files
+# Skip one hook: SKIP=terraform_tflint git commit ...
 repos:
-  - repo: https://github.com/gruntwork-io/pre-commit
-    rev: v0.1.5 # Get the latest from: https://github.com/gruntwork-io/pre-commit/releases
-    hooks:
-      - id: terraform-fmt
-#      - id: terraform-validate
-      - id: tflint
-#       - id: shellcheck
-      - id: gofmt
-      - id: golint
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v2.5.0 # Get the latest from: https://github.com/gruntwork-io/pre-commit/releases
+    rev: v6.0.0
     hooks:
-      -  id: trailing-whitespace
-      -  id: end-of-file-fixer
-      -  id: check-docstring-first
-      -  id: check-json
-      -  id: check-added-large-files
-      -  id: check-yaml
-      -  id: pretty-format-json
-      -  id: detect-aws-credentials
-      -  id: detect-private-key
-  - repo: git://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.30.0 # Get the latest from: https://github.com/antonbabenko/pre-commit-terraform/releases
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: detect-aws-credentials
+        args: [--allow-missing-credentials]
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.110.0
     hooks:
-#       - id: terraform_tfsec
-      - id: terraform_docs
-  - repo: https://github.com/syntaqx/git-hooks
-    rev: v0.0.16
+      - id: terraform_fmt
+      - id: terraform_validate
+        args:
+          - --tf-init-args=-backend=false
+      - id: terraform_tflint
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
     hooks:
-#       - id: circleci-config-validate
-      - id: forbid-binary
-#      - id: go-fmt
-#       - id: go-test
-#      - id: go-mod-tidy
-#      - id: go-generate
-#       - id: shellcheck
-#       - id: shfmt
+      - id: shellcheck
