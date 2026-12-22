@@ -79,6 +79,7 @@ From your Mac, without a shell session (`scripts/`, each has `--help`):
 | `scripts/minecraft-backup-check.sh` | Compares the server with the bucket: files not yet backed up, and stale objects. `--delete-stale` removes the stale ones after you confirm. |
 | `scripts/minecraft-drift-check.sh` | Compares the live systemd units with what the Terraform bootstrap would write. |
 | `scripts/minecraft-power.sh status\|on\|off` | Turns the server off and on (see below). |
+| `scripts/minecraft-export.sh [--world-zip] [DEST]` | Downloads a copy of the server from the backup (see below). |
 | `scripts/minecraft-upgrade.sh` | Upgrades the game version (see below). Runs on the server. |
 
 ## Turning the server off and on
@@ -97,6 +98,29 @@ server is off, you pay only for its 20 GB disk (about $1.90 a month) and the
 Elastic IP (about $3.60 a month), instead of about $30 a month. Terraform
 doesn't track whether the instance is running, so `terraform plan` stays clean
 either way.
+
+## Taking a copy of the server
+
+To run the world on your own machine, in single-player, or on someone else's
+server, download it from the backup. The server doesn't need to be running:
+
+```bash
+scripts/minecraft-export.sh --world-zip   # into ./tmp/minecraft-export (or give a folder)
+```
+
+- `server/` is the whole server: world, settings, whitelist, ops and jar. Run
+  it with Java 25 (`brew install --cask corretto@25`):
+  `java -Xmx3G -jar minecraft_server.26.4.1.jar nogui`, then join `localhost`.
+- `world-<version>-<date>.zip` holds the world plus whitelist, ops and
+  settings. Use it for a host's "world upload". For single-player, unzip it and
+  move `world/` into `~/Library/Application Support/minecraft/saves/`. The
+  other server or client needs the same game version or newer.
+
+The copy is the last backup. Backups run every 15 minutes while the server
+runs, and when it stops. Play only one copy at a time: worlds drift apart and
+can't be merged. To make a local copy the real one again, stop the cloud
+server, sync the folder back into the bucket from an admin session, then turn
+the server on.
 
 ## Backups
 
