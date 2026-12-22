@@ -102,7 +102,8 @@
 
 ## 6. Cutover and clean-up (each deletion confirmed with the owner first)
 
-- [ ] 6.1 Get the owner's sign-off that the new server is the live one. Players are told the new address.
+- [x] 6.1 Get the owner's sign-off that the new server is the live one. Players are told the new address.
+  - Evidence: the owner signed off on 2026-12-22 after playing on the new server. Players use the same address, `mc.abcdevelopment.co.uk`.
 - [ ] 6.2 Terminate `mc-public` (i-0f9dceebb66a714b1). Delete its security group, the `minecraft-ec2-to-s3` role and its policy, and `minecraft_instance_profile`. Verify each `describe`/`get` call returns not-found.
 - [ ] 6.3 Delete snapshot `mc-public-pre-rebuild-2026-12-22` and the two `tg_user` EC2 key pairs (eu-west-2, us-east-1). Verify `describe-snapshots` and `describe-key-pairs` no longer list them.
 - [x] 6.4 Delete the old state backend: S3 bucket `lv-426-terraform-state` (after downloading its contents to `./tmp/old-state/`) and DynamoDB table `lv-426-lock-table`. Verify both return not-found.
