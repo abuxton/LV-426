@@ -62,7 +62,7 @@ Steps marked **(owner)** wait for the owner's go-ahead in chat before they run.
 - [ ] 7.3 **(owner)** After the owner signs off on the upgrade, delete `_pre-upgrade/` from the bucket. Get the owner's confirmation first. The on-disk `server-1.16.5/`, the rehearsal jars and the extra Corretto versions went with the old instance in 6.4. Verify: `_pre-upgrade/` is gone, `scripts/minecraft-backup-check.sh` passes, and the server still runs.
   - Note: the 6.4 rebuild also removed the on-disk `server-1.16.5/` quick-rollback copy, earlier than design.md planned. Rollback stays possible from `_pre-upgrade/`, which the 3.8 rollback test proved. The owner was told on 2026-12-22.
 - [x] 7.4 Move reusable tooling from `./tmp` into `./scripts`, following the shell conventions: the SSM command runner, plus any audit or check helpers worth keeping. Point the docs at the new paths. Verify: shellcheck passes, the docs reference `scripts/` rather than `tmp/`, and each moved script runs with `--help` or `--dry-run`.
-- [ ] 7.5 Commit the work as Conventional Commits on a branch and open a pull request. Verify: the CI run on the PR is green, including terraform and shellcheck.
+- [x] 7.5 Commit the work as Conventional Commits on a branch and open a pull request. Verify: the CI run on the PR is green, including terraform and shellcheck.
 
 ## Workflow follow-up
 

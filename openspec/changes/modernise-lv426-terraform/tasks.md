@@ -9,7 +9,7 @@
   - `pre-commit-hooks`: whitespace, EOF, yaml/json, detect-private-key, detect-aws-credentials.
 
   Verify `pre-commit run --all-files` passes, and that a test commit containing a dummy private key is blocked.
-- [ ] 1.4 Add `.github/workflows/terraform.yml`:
+- [x] 1.4 Add `.github/workflows/terraform.yml`:
   - a matrix over both root modules running fmt check, `init -backend=false`, validate and tflint;
   - `permissions: contents: read`, no secrets.
 

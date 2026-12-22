@@ -11,7 +11,7 @@ files: [.github/**, .pre-commit-config.yaml, .tflint.hcl, Brewfile]
   by: claude
 - [x] Checks that run before every commit, including secret detection {#ci-precommit}
   by: claude
-- [~] Checks that run on every pull request {#ci-actions}
+- [x] Checks that run on every pull request {#ci-actions}
   by: claude
 - [x] Tool list for a fresh Mac {#ci-brewfile}
   by: claude
