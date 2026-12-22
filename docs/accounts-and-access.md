@@ -155,3 +155,13 @@ Recorded so nobody goes looking for things that were removed on purpose.
   [minecraft.md](minecraft.md).
 - Removed stacks: `prod/azure` (Azure resources already gone), `local/`,
   `terraform_cloud/`, `dev/sentinel`, `dev/console`, `example/`.
+- Minecraft upgraded from 1.16.5 to 26.4.1. The 1.16.5 world is kept in
+  `s3://lv-426-minecraft-bucket/_pre-upgrade/` until sign-off. The older
+  `_pre-rebuild/` copy of the same world was deleted as redundant.
+- Old S3 state backend deleted: bucket `lv-426-terraform-state` (state for
+  `dev/das-minecraft`, `prod/abcd`, `prod/azure`, `example`) and DynamoDB
+  table `lv-426-lock-table`. The files were downloaded to the owner's machine
+  first, not into this repo.
+- Leftovers from the 2020 Terraform Enterprise experiment in us-east-1 were
+  removed: two unattached Elastic IPs ($7.20 a month as idle public IPv4) and
+  the RDS final snapshot `lv-426-tfe-rds-…-final-snapshot` (50 GB).

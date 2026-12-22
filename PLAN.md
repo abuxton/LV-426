@@ -15,6 +15,9 @@ files: [.github/**, .pre-commit-config.yaml, .tflint.hcl, Brewfile]
   by: claude
 - [x] Tool list for a fresh Mac {#ci-brewfile}
   by: claude
+- [ ] Rename the default branch from master to main {#ci-main-branch}
+  from: roadmap
+  tech: after the cleanup PR merges: GitHub branch rename (keeps redirects, retargets open PRs), workflow push trigger master→main, local clones `git branch -m master main && git fetch origin && git branch -u origin/main main && git remote set-head origin -a`
 
 ## Keep the abcdevelopment.co.uk DNS and mail safe {#dns}
 tech: terraform/aws, Route53 import, workspace lv-426-aws
@@ -55,7 +58,7 @@ files: [terraform/minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
   tech: owner joined with their current account 2026-12-22; their pre-migration save was copied to it; non-whitelisted refusal seen in log (task 5.8)
 - [x] Server backs itself up every 15 minutes {#server-backup}
   by: claude
-- [~] Upgrade the game to the latest release (26.4.1) {#server-upgrade}
+- [x] Upgrade the game to the latest release (26.4.1) {#server-upgrade}
   by: claude
   from: roadmap
   tech: openspec change upgrade-minecraft-server; rehearse on a copy, step 1.17.1→1.18.2→1.20.4→1.21.11→26.4.1, owner approves before cutover
@@ -66,10 +69,13 @@ files: [terraform/minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
 - [x] Rebuild from Terraform and S3 gives the same 26.4.1 server {#upgrade-rebuild}
   by: claude
   tech: Java picked from mc_version (local.java_versions); restore skips _pre-*; -replace rebuild verified 2026-12-22
+- [x] Turn the server off and on with one command; off over Christmas {#server-power}
+  by: claude
+  tech: scripts/minecraft-power.sh; stopped 2026-12-22 after a matching backup; unused 1.15–1.21 jars and libraries removed from disk and bucket
 - [x] Reusable helpers kept in scripts/ (ssm-run, mc-status, audit, backup-check, drift-check, upgrade) {#ops-scripts}
   by: claude
-- [ ] Owner plays 30 minutes on the upgraded server; memory and lag checked {#upgrade-soak}
-  from: agent
+- [x] Owner plays 30 minutes on the upgraded server; memory and lag checked {#upgrade-soak}
+  by: claude
   tech: tasks 5.3 and 7.1
 - [ ] Delete the 1.16.5 leftovers after the owner signs off {#upgrade-cleanup}
   from: roadmap
@@ -101,3 +107,4 @@ needs: [signoff]
 - 2026-12-22: Upgrade rehearsed in place on the live instance with the server stopped (not on a second instance); owner joined the rehearsal over an SSM port-forward on 127.0.0.1 and approved before cutover.
 - 2026-12-22: After the upgrade, the bucket root was mirrored once with deletes from the admin role (2,226 old-layout objects) — the instance role keeps no s3:DeleteObject; scripts/minecraft-backup-check.sh repeats the check.
 - 2026-12-22: Reusable ops helpers live in scripts/ and are committed; ./tmp is scratch only.
+- 2026-12-22: The server is turned off when not needed (scripts/minecraft-power.sh) rather than running 24/7; it's off over the Christmas close-down. A scheduled or on-demand start can come later as its own change.

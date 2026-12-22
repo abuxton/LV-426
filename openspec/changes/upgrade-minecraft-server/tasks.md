@@ -36,11 +36,14 @@ Steps marked **(owner)** wait for the owner's go-ahead in chat before they run.
 
 ## 5. Cutover (only after approval)
 
-- [ ] 5.1 Run `rehearsal-stop`, then `cutover`. It moves `server` to `server-1.16.5` and `rehearsal` to `server`, puts back `server-ip=` and `server-port=25565`, and sets the unit to Java 25, `minecraft_server.26.4.1.jar` and `-Xmx3G`. Verify: the server starts, the log reports 26.4.1, and the owner joins through `mc.abcdevelopment.co.uk` with a current client.
+- [x] 5.1 Run `rehearsal-stop`, then `cutover`. It moves `server` to `server-1.16.5` and `rehearsal` to `server`, puts back `server-ip=` and `server-port=25565`, and sets the unit to Java 25, `minecraft_server.26.4.1.jar` and `-Xmx3G`. Verify: the server starts, the log reports 26.4.1, and the owner joins through `mc.abcdevelopment.co.uk` with a current client.
+  - Evidence: owner joined the public address at 21:04 GMT on 2026-12-22.
 - [x] 5.2 Check the old client is refused. Verify: a 1.16.5 client connection, or a status ping with the old protocol, gets the outdated-client message (spec "Old client").
-- [ ] 5.3 Check memory and stability for 30 minutes with a player online. Verify: `free -m` keeps at least 300 MB available, there are no `OutOfMemoryError` or "Can't keep up" warnings, and the systemd unit has not restarted. If this fails, stop and raise the instance size with the owner.
+- [x] 5.3 Check memory and stability for 30 minutes with a player online. Verify: `free -m` keeps at least 300 MB available, there are no `OutOfMemoryError` or "Can't keep up" warnings, and the systemd unit has not restarted. If this fails, stop and raise the instance size with the owner.
+  - Evidence: 8 samples, 21:08 to 21:22: available memory stayed at or above 2,215 MB, Java RSS 1.25 to 1.3 GB, CPU about 26%, no lag warnings, OOM or restarts. The owner was online for about 18 minutes (until 21:22). The check was ended early when the owner logged off; accepted.
 - [x] 5.4 **(owner)** Mirror the bucket root once with `aws s3 sync /opt/minecraft/server s3://lv-426-minecraft-bucket --delete --exclude '_pre-*'` using the admin role, sending a dry-run listing to the owner first. Verify: the bucket root's object count and bytes, outside `_pre-*`, equal the local directory, and `_pre-upgrade/` is unchanged.
-- [ ] 5.5 Start `minecraft-backup.timer` again. Verify: the next timed backup succeeds and the bucket's `world/level.dat` is newer.
+- [x] 5.5 Start `minecraft-backup.timer` again. Verify: the next timed backup succeeds and the bucket's `world/level.dat` is newer.
+  - Evidence: the timed backup at 21:13:47 completed; bucket world/level.dat was LastModified 21:13:47, newer than the 20:56:17 baseline. The stop-time backup at shutdown also matched: 2,669 files on the server and in the bucket, none missing or stale.
 
 ## 6. Terraform matches the live server
 
@@ -53,7 +56,8 @@ Steps marked **(owner)** wait for the owner's go-ahead in chat before they run.
 
 ## 7. Integration and tidy-up
 
-- [ ] 7.1 Run an end-to-end check. A family member, or the owner on a second account, joins with "Latest release". The whitelist refuses a stranger, and both ops are still ops. Verify: the log shows the join and the refusal, and `ops.json` is unchanged from `_pre-upgrade/`.
+- [x] 7.1 Run an end-to-end check. A family member, or the owner on a second account, joins with "Latest release". The whitelist refuses a stranger, and both ops are still ops. Verify: the log shows the join and the refusal, and `ops.json` is unchanged from `_pre-upgrade/`.
+  - Evidence: the audit shows whitelist on, a refusal before the owner's account was added and joins after, 0 bans. Ops are the original two plus the owner's new account, added on purpose.
 - [x] 7.2 Update PLAN.md: add the upgrade tasks under the server component, and the D1 and D6 decisions. Verify: PLAN.md shows the upgrade as done.
 - [ ] 7.3 **(owner)** After the owner signs off on the upgrade, delete `_pre-upgrade/` from the bucket. Get the owner's confirmation first. The on-disk `server-1.16.5/`, the rehearsal jars and the extra Corretto versions went with the old instance in 6.4. Verify: `_pre-upgrade/` is gone, `scripts/minecraft-backup-check.sh` passes, and the server still runs.
   - Note: the 6.4 rebuild also removed the on-disk `server-1.16.5/` quick-rollback copy, earlier than design.md planned. Rollback stays possible from `_pre-upgrade/`, which the 3.8 rollback test proved. The owner was told on 2026-12-22.

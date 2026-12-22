@@ -105,7 +105,7 @@
 - [ ] 6.1 Get the owner's sign-off that the new server is the live one. Players are told the new address.
 - [ ] 6.2 Terminate `mc-public` (i-0f9dceebb66a714b1). Delete its security group, the `minecraft-ec2-to-s3` role and its policy, and `minecraft_instance_profile`. Verify each `describe`/`get` call returns not-found.
 - [ ] 6.3 Delete snapshot `mc-public-pre-rebuild-2026-12-22` and the two `tg_user` EC2 key pairs (eu-west-2, us-east-1). Verify `describe-snapshots` and `describe-key-pairs` no longer list them.
-- [ ] 6.4 Delete the old state backend: S3 bucket `lv-426-terraform-state` (after downloading its contents to `./tmp/old-state/`) and DynamoDB table `lv-426-lock-table`. Verify both return not-found.
+- [x] 6.4 Delete the old state backend: S3 bucket `lv-426-terraform-state` (after downloading its contents to `./tmp/old-state/`) and DynamoDB table `lv-426-lock-table`. Verify both return not-found.
 - [x] 6.5 Delete `terraform/stages/` and all Terragrunt files and references (done early at the owner's request on 2026-12-22; the old instance itself is the rollback, not its code). Verify `git grep -i terragrunt` matches only OpenSpec history.
 - [ ] 6.6 Remove the `minecraft-1` host from the owner's SSH config, and decide with the owner whether to delete the archived `tg_user` keys in Dropbox. Verify `ssh -G minecraft-1` no longer resolves to the old IP.
 - [ ] 6.7 Update `docs/accounts-and-access.md` (clean-up log, state section) and `README.md` (stack table now `terraform/aws` and `terraform/minecraft`). Verify the docs mention no resource that no longer exists, and contain no account IDs or emails.
