@@ -40,7 +40,7 @@ files: [terraform/aws/iam.tf, docs/accounts-and-access.md]
 ## Keep the world backup safe {#backup}
 tech: S3 bucket lv-426-minecraft-bucket imported into terraform/minecraft
 needs: [ci]
-files: [terraform/minecraft/bucket.tf]
+files: [terraform/aws/bucket.tf]
 - [x] Take a one-off safety copy of the backup {#backup-copy}
   by: claude
 - [x] Bring the bucket into code, protected from deletion {#backup-import}
@@ -50,7 +50,7 @@ files: [terraform/minecraft/bucket.tf]
 tech: terraform/minecraft, EC2 t4g.medium, AL2023, Java 11, systemd, SSM, EIP, mc.abcdevelopment.co.uk
 needs: [backup, access]
 links: [dns]
-files: [terraform/minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
+files: [terraform/dashwood-minecraft/**, terraform/default-minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
 - [x] Server rebuilds itself from the backup at version 1.16.5 {#server-build}
   by: claude
 - [x] Players join at mc.abcdevelopment.co.uk {#server-join}
@@ -81,6 +81,20 @@ files: [terraform/minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
   by: claude
   tech: /opt/minecraft/server-1.16.5 went with the old instance; _pre-upgrade/ in S3 remains (task 7.3)
 
+- [x] Second, brand-new Minecraft server that backs up to its own folder in the same bucket {#server-default}
+  by: claude
+  from: agent
+  tech: terraform/default-minecraft, prefix s3://lv-426-minecraft-bucket/servers/default/, names lv426-default-minecraft, DNS mc-default; dashwood restore/export/backup-check exclude servers/*
+
+- [x] Shared bucket owned by terraform/aws; each server in its own folder {#bucket-central}
+  by: claude
+  from: agent
+  tech: import into lv-426-aws; dashwood root → servers/dashwood/ (copy, verify, rebuild, then owner-approved root delete)
+  status: 2026-12-23 copy verified (2,669 objects, 1,135,549,517 bytes, keys/sizes/ETags match); bucket imported into lv-426-aws; dashwood rebuilt from servers/dashwood/ (i-06c3c08bb4ffccf73, 2,670 files, bucket matches), stopped again; pre-rebuild disk snapshot snap-03adb6bc35f2ea720
+- [ ] Delete the old copy of the dashwood world at the bucket root, once the owner approves {#bucket-root-cleanup}
+  from: agent
+  tech: admin role; delete every key not under servers/ after a final count/bytes check against servers/dashwood/; then snap-03adb6bc35f2ea720 can go too
+
 ## Approve the switch to the new server {#signoff}
 kind: human
 needs: [server]
@@ -108,3 +122,5 @@ needs: [signoff]
 - 2026-12-22: After the upgrade, the bucket root was mirrored once with deletes from the admin role (2,226 old-layout objects) — the instance role keeps no s3:DeleteObject; scripts/minecraft-backup-check.sh repeats the check.
 - 2026-12-22: Reusable ops helpers live in scripts/ and are committed; ./tmp is scratch only.
 - 2026-12-22: The server is turned off when not needed (scripts/minecraft-power.sh) rather than running 24/7; it's off over the Christmas close-down. A scheduled or on-demand start can come later as its own change.
+- 2026-12-23: terraform/minecraft split into dashwood-minecraft (the existing family server, workspace lv-426-dashwood-minecraft) and default-minecraft (a clean install). The bucket stays owned by dashwood; default reads it as a data source and keeps everything under servers/default/. Dashwood's restore, export and backup-check skip servers/* so neither server touches the other's files.
+- 2026-12-23: The backup bucket moves to terraform/aws (state-only: import there, `removed` with destroy=false in dashwood). Every server keeps its files under servers/<name>/ — dashwood moves from the bucket root to servers/dashwood/ by server-side copy, verified by count and bytes; the root copy is deleted only after a rebuild from the new folder and owner approval. The default server downloads its jar from Mojang (SHA-1 checked) instead of reading dashwood's files.

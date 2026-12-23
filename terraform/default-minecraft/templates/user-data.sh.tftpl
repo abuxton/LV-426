@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Default Minecraft server bootstrap for Amazon Linux 2023. Rendered by
+# Terraform and run once by cloud-init on the instance's first boot.
+#
+# 1. Install Java and create the minecraft user.
+# 2. Restore the server directory from its prefix in the backup bucket, unless
+#    it already holds a server (a re-run never overwrites a live world). If the
+#    folder is empty this is a clean install: download the jar from Mojang
+#    (SHA-1 checked) and accept the EULA, and the server generates a new world.
+# 3. Install systemd units: the server, a FIFO for console commands, and a
+#    backup service + timer.
+# 4. Start the server; enable the backup timer only once it reports "Done".
+#
+# Output goes to /var/log/cloud-init-output.log and the system journal.
+set -euo pipefail
+
+BUCKET="${bucket}"
+PREFIX="${prefix}"
+BACKUP="s3://$BUCKET/$PREFIX"
+MC_VERSION="${mc_version}"
+JAVA_XMX="${java_xmx}"
+JAVA_MAJOR="${java_major}"
+BACKUP_INTERVAL="${backup_interval}"
+
+MC_HOME=/opt/minecraft
+MC_DIR=$MC_HOME/server
+JAR="minecraft_server.$MC_VERSION.jar"
+
+log_info() { echo "ℹ $*"; logger -t minecraft-bootstrap "INFO $*"; }
+log_success() { echo "✓ $*"; logger -t minecraft-bootstrap "OK $*"; }
+log_error() { echo "✗ $*" >&2; logger -t minecraft-bootstrap "ERROR $*"; }
+trap 'log_error "bootstrap failed at line $LINENO; the server was not started"' ERR
+
+log_info "installing Java $JAVA_MAJOR (Corretto) for Minecraft $MC_VERSION"
+dnf install -y -q "java-$JAVA_MAJOR-amazon-corretto-headless"
+# Call this Java by path, so another Corretto on the box never changes it.
+JAVA="/usr/lib/jvm/java-$JAVA_MAJOR-amazon-corretto.$(uname -m)/bin/java"
+[ -x "$JAVA" ] || { log_error "Java not found at $JAVA"; exit 1; }
+
+if ! id minecraft >/dev/null 2>&1; then
+  useradd --system --home-dir "$MC_HOME" --shell /sbin/nologin minecraft
+fi
+install -d -o minecraft -g minecraft -m 0750 "$MC_HOME" "$MC_DIR"
+
+# --- restore -----------------------------------------------------------------
+if [ -f "$MC_DIR/server.properties" ]; then
+  log_info "server directory already populated; skipping restore"
+else
+  log_info "restoring $BACKUP into $MC_DIR"
+  aws s3 sync "$BACKUP" "$MC_DIR" --exclude '_pre-*' --only-show-errors
+  log_success "restore complete: $(find "$MC_DIR" -type f | wc -l) files"
+fi
+
+if [ ! -f "$MC_DIR/$JAR" ]; then
+  if [ -f "$MC_DIR/server.properties" ]; then
+    log_error "$JAR not found in $BACKUP; refusing to run a different version on an existing world"
+    exit 1
+  fi
+  log_info "clean install: downloading the $MC_VERSION server jar from Mojang"
+  read -r JAR_URL JAR_SHA1 < <(python3 -I - "$MC_VERSION" <<'PY'
+import json, sys, urllib.request
+want = sys.argv[1]
+get = lambda u: json.load(urllib.request.urlopen(u, timeout=60))
+manifest = get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+entry = next(v for v in manifest["versions"] if v["id"] == want)
+server = get(entry["url"])["downloads"]["server"]
+print(server["url"], server["sha1"])
+PY
+  )
+  curl -fsSL --retry 3 -o "$MC_DIR/$JAR.part" "$JAR_URL"
+  echo "$JAR_SHA1  $MC_DIR/$JAR.part" | sha1sum -c --quiet -
+  mv "$MC_DIR/$JAR.part" "$MC_DIR/$JAR"
+  log_success "downloaded $JAR (sha1 $JAR_SHA1)"
+fi
+if ! grep -q '^eula=true' "$MC_DIR/eula.txt" 2>/dev/null; then
+  log_info "accepting the Minecraft EULA (https://aka.ms/MinecraftEULA)"
+  echo "eula=true" > "$MC_DIR/eula.txt"
+fi
+chown -R minecraft:minecraft "$MC_HOME"
+
+# --- helper scripts ------------------------------------------------------------
+cat > /usr/local/bin/minecraft-cmd <<'EOF'
+#!/usr/bin/env bash
+# Send a console command to the running server: minecraft-cmd "say hello"
+set -euo pipefail
+echo "$*" > /run/minecraft/stdin
+EOF
+
+cat > /usr/local/bin/minecraft-backup <<EOF
+#!/usr/bin/env bash
+# Mirror the server directory to its prefix in the backup bucket. Never
+# deletes from the bucket. While the server runs, world saving is paused for a consistent copy.
+set -euo pipefail
+if [ "\$${SERVICE_RESULT:-success}" != "success" ]; then
+  echo "server did not stop cleanly (\$SERVICE_RESULT); skipping backup"
+  exit 0
+fi
+running=false
+if systemctl is-active --quiet minecraft.service; then
+  running=true
+  /usr/local/bin/minecraft-cmd save-off
+  trap '/usr/local/bin/minecraft-cmd save-on' EXIT
+  /usr/local/bin/minecraft-cmd save-all flush
+  sleep 10
+fi
+aws s3 sync "$MC_DIR" "$BACKUP" --only-show-errors
+echo "backup to $BACKUP complete (server running: \$running)"
+EOF
+chmod 0755 /usr/local/bin/minecraft-cmd /usr/local/bin/minecraft-backup
+
+# --- systemd units ---------------------------------------------------------------
+cat > /etc/systemd/system/minecraft.socket <<'EOF'
+[Unit]
+Description=Minecraft server console FIFO
+
+[Socket]
+ListenFIFO=/run/minecraft/stdin
+DirectoryMode=0755
+SocketMode=0660
+SocketUser=minecraft
+SocketGroup=minecraft
+RemoveOnStop=true
+Service=minecraft.service
+EOF
+
+cat > /etc/systemd/system/minecraft.service <<EOF
+[Unit]
+Description=Minecraft server $MC_VERSION
+Requires=minecraft.socket
+After=network-online.target minecraft.socket
+Wants=network-online.target
+
+[Service]
+User=minecraft
+Group=minecraft
+WorkingDirectory=$MC_DIR
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=$JAVA -Xms1G -Xmx$JAVA_XMX -jar $JAR nogui
+# Ask the server to stop, then wait for it: systemd would otherwise SIGTERM
+# Java as soon as ExecStop returns. 143 (SIGTERM) is still a clean save.
+ExecStop=/bin/sh -c '/usr/local/bin/minecraft-cmd stop; while kill -0 \$MAINPID 2>/dev/null; do sleep 1; done'
+SuccessExitStatus=143
+ExecStopPost=/usr/local/bin/minecraft-backup
+TimeoutStopSec=300
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/minecraft-backup.service <<EOF
+[Unit]
+Description=Back up the Minecraft server directory to $BACKUP
+
+[Service]
+Type=oneshot
+User=minecraft
+Group=minecraft
+ExecStart=/usr/local/bin/minecraft-backup
+EOF
+
+cat > /etc/systemd/system/minecraft-backup.timer <<EOF
+[Unit]
+Description=Back up the Minecraft server every $BACKUP_INTERVAL
+
+[Timer]
+OnActiveSec=$BACKUP_INTERVAL
+OnUnitActiveSec=$BACKUP_INTERVAL
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+
+# --- start ---------------------------------------------------------------------
+log_info "starting Minecraft $MC_VERSION"
+systemctl enable --now minecraft.socket minecraft.service
+
+for _ in $(seq 1 60); do
+  if grep -q 'Done (' < <(journalctl -u minecraft.service --no-pager -q); then
+    log_success "Minecraft $MC_VERSION is up"
+    systemctl enable --now minecraft-backup.timer
+    log_success "backup timer enabled (every $BACKUP_INTERVAL)"
+    exit 0
+  fi
+  sleep 10
+done
+
+log_error "server did not report Done within 10 minutes; backup timer NOT enabled"
+exit 1

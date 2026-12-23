@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compare the live Minecraft server directory with the backup bucket's root.
+# Compare the live Minecraft server directory with its folder in the backup
+# bucket (PREFIX, default servers/dashwood/).
 #
 # The server's backup only adds and updates objects; it never deletes, because
 # the instance role has no s3:DeleteObject. So files the game removes or moves
@@ -7,7 +8,8 @@
 # next rebuild. This script lists both sides and reports:
 #   missing  - on the server, not yet in the bucket (the next backup uploads them)
 #   stale    - in the bucket, no longer on the server
-# Safety copies under _pre-* are never compared or touched.
+# Safety copies under PREFIX/_pre-* and other servers' folders are never
+# compared or touched.
 #
 # Usage: minecraft-backup-check.sh [--delete-stale [--yes]] [--dry-run]
 #   --delete-stale  delete the stale objects (asks to confirm unless --yes)
@@ -24,6 +26,8 @@ log_error() { echo "✗ $*" >&2; }
 die() { log_error "$*"; exit 1; }
 
 BUCKET=${BUCKET:-lv-426-minecraft-bucket}
+PREFIX=${PREFIX:-servers/dashwood/}  # this server's folder in the bucket
+[[ "$PREFIX" =~ ^servers/[a-z0-9-]+/$ ]] || die "PREFIX must look like servers/<name>/ (got '$PREFIX')"
 SERVER_DIR=/opt/minecraft/server
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(cd "$HERE/.." && pwd)/tmp/backup-check
@@ -48,9 +52,9 @@ log_info "listing $SERVER_DIR on the server"
 "$HERE/ssm-run.sh" "cd $SERVER_DIR && find . -type f -printf '%P\n' | gzip -9 | base64 -w0" |
   base64 -d | gunzip | sort >"$OUT/server.txt"
 
-log_info "listing s3://$BUCKET (outside _pre-*)"
-aws s3api list-objects-v2 --bucket "$BUCKET" --query 'Contents[].Key' --output text |
-  tr '\t' '\n' | grep -v -e '^_pre-' -e '^None$' -e '^$' | sort >"$OUT/bucket.txt"
+log_info "listing s3://$BUCKET/$PREFIX (outside _pre-*)"
+aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$PREFIX" --query 'Contents[].Key' --output text |
+  tr '\t' '\n' | grep -v -e '^None$' -e '^$' | sed "s|^$PREFIX||" | grep -v '^_pre-' | sort >"$OUT/bucket.txt"
 
 comm -23 "$OUT/server.txt" "$OUT/bucket.txt" >"$OUT/missing.txt"
 comm -13 "$OUT/server.txt" "$OUT/bucket.txt" >"$OUT/stale.txt"
@@ -81,7 +85,7 @@ if [[ "$DELETE" == "true" && "$n_stale" -gt 0 ]]; then
     split -l 1000 "$OUT/stale.txt" "$OUT/batch-"
     errors=0
     for batch in "$OUT"/batch-*; do
-      python3 -I -c 'import json,sys; print(json.dumps({"Objects": [{"Key": l.rstrip("\n")} for l in open(sys.argv[1]) if l.strip()], "Quiet": True}))' "$batch" >"$batch.json"
+      python3 -I -c 'import json,sys; print(json.dumps({"Objects": [{"Key": sys.argv[2] + l.rstrip("\n")} for l in open(sys.argv[1]) if l.strip()], "Quiet": True}))' "$batch" "$PREFIX" >"$batch.json"
       result=$(aws s3api delete-objects --bucket "$BUCKET" --delete "file://$batch.json" --output json)
       errors=$((errors + $(python3 -I -c 'import json,sys; print(len(json.loads(sys.argv[1] or "{}").get("Errors", [])))' "$result")))
       rm -f "$batch" "$batch.json"

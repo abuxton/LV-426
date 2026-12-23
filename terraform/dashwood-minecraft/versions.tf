@@ -5,7 +5,7 @@ terraform {
     organization = "lv-426"
 
     workspaces {
-      name = "lv-426-minecraft"
+      name = "lv-426-dashwood-minecraft"
     }
   }
 

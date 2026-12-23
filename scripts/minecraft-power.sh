@@ -40,7 +40,7 @@ case "$ACTION" in
 esac
 
 if [[ -z "${INSTANCE:-}" ]]; then
-  INSTANCE=$(terraform -chdir="$HERE/../terraform/minecraft" output -raw instance_id 2>/dev/null) ||
+  INSTANCE=$(terraform -chdir="$HERE/../terraform/dashwood-minecraft" output -raw instance_id 2>/dev/null) ||
     die "set INSTANCE or TF_TOKEN_app_terraform_io"
 fi
 export INSTANCE

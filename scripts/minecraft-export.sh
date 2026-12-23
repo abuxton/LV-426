@@ -24,6 +24,8 @@ die() { log_error "$*"; exit 1; }
 
 export AWS_PROFILE=${AWS_PROFILE:-lv426} AWS_REGION=${AWS_REGION:-eu-west-2}
 BUCKET=${BUCKET:-lv-426-minecraft-bucket}
+PREFIX=${PREFIX:-servers/dashwood/}  # this server's folder in the bucket
+SRC="s3://$BUCKET/$PREFIX"
 DEST=./tmp/minecraft-export ZIP=false DRY_RUN=false
 for arg in "$@"; do
   case "$arg" in
@@ -39,11 +41,11 @@ command -v aws >/dev/null || die "aws CLI not found"
 [[ "$ZIP" == "true" ]] && { command -v zip >/dev/null || die "zip not found"; }
 aws sts get-caller-identity >/dev/null 2>&1 || die "no AWS session for profile $AWS_PROFILE (log in with MFA first)"
 
-jar=$(aws s3 ls "s3://$BUCKET/" | awk '{print $4}' | grep -E '^minecraft_server\..+\.jar$' | sort -V | tail -1)
-[[ -n "$jar" ]] || die "no minecraft_server.<version>.jar at the bucket root"
+jar=$(aws s3 ls "$SRC" | awk '{print $4}' | grep -E '^minecraft_server\..+\.jar$' | sort -V | tail -1)
+[[ -n "$jar" ]] || die "no minecraft_server.<version>.jar in $SRC"
 version=${jar#minecraft_server.}
 version=${version%.jar}
-saved=$(aws s3api head-object --bucket "$BUCKET" --key world/level.dat --query LastModified --output text)
+saved=$(aws s3api head-object --bucket "$BUCKET" --key "${PREFIX}world/level.dat" --query LastModified --output text)
 log_info "backup of $version, world last saved $saved"
 
 state=$(aws ec2 describe-instances --filters Name=tag:Name,Values=lv426-minecraft Name=instance-state-name,Values=running \
@@ -52,8 +54,8 @@ state=$(aws ec2 describe-instances --filters Name=tag:Name,Values=lv426-minecraf
 
 excludes=(--exclude 'logs/*' --exclude 'crash-reports/*' --exclude '_pre-*')
 if [[ "$DRY_RUN" == "true" ]]; then
-  log_info "[DRY-RUN] Would download s3://$BUCKET to $DEST/server"
-  aws s3 sync "s3://$BUCKET" "$DEST/server" "${excludes[@]}" --dryrun | wc -l | xargs printf 'ℹ [DRY-RUN] %s files to download\n'
+  log_info "[DRY-RUN] Would download $SRC to $DEST/server"
+  aws s3 sync "$SRC" "$DEST/server" "${excludes[@]}" --dryrun | wc -l | xargs printf 'ℹ [DRY-RUN] %s files to download\n'
   [[ "$ZIP" == "true" ]] && log_info "[DRY-RUN] Would make $DEST/world-$version-$(date +%Y%m%d).zip"
   exit 0
 fi
@@ -61,7 +63,7 @@ fi
 mkdir -p "$DEST/server"
 DEST=$(cd "$DEST" && pwd)
 # sync is idempotent: a re-run fetches only what changed since the last export
-aws s3 sync "s3://$BUCKET" "$DEST/server" "${excludes[@]}" --only-show-errors
+aws s3 sync "$SRC" "$DEST/server" "${excludes[@]}" --only-show-errors
 [[ -f "$DEST/server/$jar" && -f "$DEST/server/world/level.dat" ]] || die "download incomplete: $jar or world/level.dat missing"
 files=$(find "$DEST/server" -type f | wc -l | tr -d ' ')
 log_success "server copy in $DEST/server ($files files, $(du -sh "$DEST/server" | cut -f1))"

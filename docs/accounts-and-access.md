@@ -116,7 +116,8 @@ Workspaces, both in the `LV-426` project, local execution, Terraform 1.17.3:
 | Workspace | Holds |
 | --- | --- |
 | `lv-426-aws` | Account-level AWS: the Route53 zone for abcdevelopment.co.uk (was `prod/abcd`) and shared resources. |
-| `lv-426-minecraft` | The Minecraft server stack (was `dev/das-minecraft`). |
+| `lv-426-dashwood-minecraft` | The dashwood Minecraft server (was `lv-426-minecraft`, before that `dev/das-minecraft`). |
+| `lv-426-default-minecraft` | The clean-install Minecraft server. |
 
 No AWS credentials are stored in HCP Terraform. Older experiment workspaces in
 the org were removed on 2026-12-22.

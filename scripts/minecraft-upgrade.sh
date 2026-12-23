@@ -20,11 +20,13 @@
 #   cutover              Make the rehearsal the live server on the target version
 #   status               Show what has been done so far
 #
-# Environment: BUCKET (default lv-426-minecraft-bucket), TARGET (default 26.4.1),
+# Environment: BUCKET (default lv-426-minecraft-bucket), PREFIX (the server's
+#              folder, default servers/dashwood/), TARGET (default 26.4.1),
 #              STEP_TIMEOUT seconds per step (default 10800).
 set -euo pipefail
 
 BUCKET=${BUCKET:-lv-426-minecraft-bucket}
+PREFIX=${PREFIX:-servers/dashwood/}  # this server's folder in the bucket
 TARGET=${TARGET:-26.4.1}
 FROM_VERSION=1.16.5
 STEPS=(1.17.1 1.18.2 1.20.4 1.21.11 26.4.1)
@@ -91,10 +93,10 @@ local_stats() {
   find "$1" -type f -printf '%s\n' | awk '{n++; s+=$1} END {printf "%d %d\n", n, s}'
 }
 
-# s3_stats PREFIX: "<object count> <total bytes>"
+# s3_stats PATH: "<object count> <total bytes>" for PATH inside $PREFIX
 s3_stats() {
   # `aws s3 ls` exits 1 for an empty prefix; that just means "0 0".
-  { aws s3 ls "s3://$BUCKET/$1" --recursive --summarize || true; } |
+  { aws s3 ls "s3://$BUCKET/$PREFIX$1" --recursive --summarize || true; } |
     awk '/Total Objects:/ {n=$3} /Total Size:/ {s=$3} END {printf "%d %d\n", n, s}'
 }
 
@@ -204,8 +206,8 @@ cmd_snapshot() {
     log_success "_pre-upgrade/ already matches the live directory ($want)"
     return 0
   fi
-  log_info "copying $LIVE to s3://$BUCKET/_pre-upgrade/ (live: $want files/bytes)"
-  run aws s3 sync "$LIVE" "s3://$BUCKET/_pre-upgrade/" --only-show-errors
+  log_info "copying $LIVE to s3://$BUCKET/${PREFIX}_pre-upgrade/ (live: $want files/bytes)"
+  run aws s3 sync "$LIVE" "s3://$BUCKET/${PREFIX}_pre-upgrade/" --only-show-errors
   [[ "$DRY_RUN" == "true" ]] && return 0
   have=$(s3_stats _pre-upgrade/)
   [[ "$want" == "$have" ]] || die "_pre-upgrade/ does not match: live '$want' vs S3 '$have'"
@@ -365,8 +367,8 @@ cmd_rollback_test() {
   rehearsal_running && die "stop the rehearsal first"
   if [[ ! -d "$ROLLBACK" ]]; then
     run install -d -o minecraft -g minecraft -m 0750 "$ROLLBACK"
-    log_info "restoring s3://$BUCKET/_pre-upgrade/ into $ROLLBACK"
-    run aws s3 sync "s3://$BUCKET/_pre-upgrade/" "$ROLLBACK" --only-show-errors
+    log_info "restoring s3://$BUCKET/${PREFIX}_pre-upgrade/ into $ROLLBACK"
+    run aws s3 sync "s3://$BUCKET/${PREFIX}_pre-upgrade/" "$ROLLBACK" --only-show-errors
     run chown -R minecraft:minecraft "$ROLLBACK"
   fi
   set_prop "$ROLLBACK/server.properties" server-ip 127.0.0.1

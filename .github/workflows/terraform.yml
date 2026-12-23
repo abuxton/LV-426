@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [terraform/aws, terraform/minecraft]
+        stack: [terraform/aws, terraform/dashwood-minecraft, terraform/default-minecraft]
     defaults:
       run:
         working-directory: ${{ matrix.stack }}
