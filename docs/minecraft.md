@@ -1,7 +1,9 @@
 # Minecraft server
 
-A small vanilla Java Edition server for friends and family. Whitelist on,
-online mode on, survival, easy.
+A small vanilla Java Edition server for friends and family ("dashwood").
+Whitelist on, online mode on, survival, easy. A second, clean-install server
+lives in `terraform/default-minecraft` (`mc-default.abcdevelopment.co.uk`);
+it works the same way, with its own folder in the bucket.
 
 **Connect to:** `mc.abcdevelopment.co.uk` (default port 25565).
 
@@ -9,24 +11,24 @@ online mode on, survival, easy.
 
 | Item | Value |
 | --- | --- |
-| Code | `terraform/minecraft`, HCP Terraform workspace `lv-426-minecraft` |
+| Code | `terraform/dashwood-minecraft`, HCP Terraform workspace `lv-426-dashwood-minecraft`. The bucket itself is in `terraform/aws`. |
 | Game version | **26.4.1** (variable `mc_version`), upgraded from 1.16.5 on 2026-12-22. Players need "Latest release" in the launcher. |
 | Instance | `lv426-minecraft`, t4g.medium (arm64), Amazon Linux 2023, Java 25 (Corretto, picked from `mc_version`), 3 GB heap, default VPC, eu-west-2a |
 | Address | Elastic IP, with the A record `mc.abcdevelopment.co.uk` (TTL 300). Both survive rebuilds. |
 | Firewall | Inbound TCP 25565 only. No SSH: there is no key pair and port 22 is closed. |
 | Admin access | SSM Session Manager with the `lv426` profile |
 | Server directory | `/opt/minecraft/server`, owned by the `minecraft` system user |
-| Backup | `s3://lv-426-minecraft-bucket`, a mirror of the server directory, synced every 15 min and on every clean stop |
+| Backup | `s3://lv-426-minecraft-bucket/servers/dashwood/`, a mirror of the server directory, synced every 15 min and on every clean stop. Each server has its own `servers/<name>/` folder and can reach only that. |
 
 ## How it boots
 
-The first boot runs `terraform/minecraft/templates/user-data.sh.tftpl` once:
+The first boot runs `terraform/dashwood-minecraft/templates/user-data.sh.tftpl` once:
 
 1. It installs the Corretto version that `mc_version` needs (see
    `local.java_versions` in `main.tf`) and creates the `minecraft` user. The
    service calls that Java by its full path.
 2. If `/opt/minecraft/server/server.properties` does not exist, it restores the
-   whole bucket into the server directory, skipping every `_pre-*` safety copy. It never
+   server's bucket folder into the server directory, skipping every `_pre-*` safety copy. It never
    restores over an existing server.
 3. It refuses to start unless `minecraft_server.<mc_version>.jar` and an
    accepted `eula.txt` came back from the bucket.
@@ -48,7 +50,7 @@ Sign in first (see [accounts-and-access.md](accounts-and-access.md)):
 ```bash
 export AWS_PROFILE=lv426
 aws sts get-caller-identity            # MFA code if the session expired
-cd terraform/minecraft
+cd terraform/dashwood-minecraft
 terraform output                       # instance ID, IP, DNS name, SSM command
 ```
 
@@ -134,12 +136,9 @@ snapshots:
 One-off copy before risky work, such as an upgrade:
 
 ```bash
-aws s3 sync s3://lv-426-minecraft-bucket s3://lv-426-minecraft-bucket/_pre-<reason>-<date>/ \
-  --exclude '_pre-*'
+S=s3://lv-426-minecraft-bucket/servers/dashwood
+aws s3 sync $S/ $S/_pre-<reason>-<date>/ --exclude '_pre-*'
 ```
-
-`_pre-rebuild/` holds the copy taken before the 2026-12-22 rebuild: 2,592
-objects, 1.18 GB.
 
 ## Rebuilding the server
 
@@ -188,7 +187,7 @@ finished step is skipped.
 
 1. `systemctl stop minecraft.service minecraft-backup.timer`. The stop runs a
    final backup.
-2. `snapshot`: copies the server to `s3://lv-426-minecraft-bucket/_pre-upgrade/`
+2. `snapshot`: copies the server to `s3://lv-426-minecraft-bucket/servers/dashwood/_pre-upgrade/`
    and checks object count and bytes match.
 3. `rehearsal-copy`: copies the server to `/opt/minecraft/rehearsal`, on
    `127.0.0.1:25566` only.
@@ -216,14 +215,14 @@ aws ssm start-session --profile lv426 --target <instance-id> \
   minecraft-backup.timer`. Players see the old server, unchanged.
 - **Approve:** `rehearsal-stop`, then `cutover`. The old directory becomes
   `/opt/minecraft/server-1.16.5`, the rehearsal becomes the live server, and
-  the unit switches to the new Java, jar and heap. Then mirror the bucket root
+  the unit switches to the new Java, jar and heap. Then mirror the server's bucket folder
   once from an admin session, because the instance can't delete objects:
-  `aws s3 sync /opt/minecraft/server s3://lv-426-minecraft-bucket --delete --exclude '_pre-*'`.
+  `aws s3 sync /opt/minecraft/server s3://lv-426-minecraft-bucket/servers/dashwood/ --delete --exclude '_pre-*'`.
   Finally bring Terraform's `mc_version` in line and do a rebuild test (see
   Rebuilding the server).
 
 **Adding a version to Terraform.** `mc_version` only accepts releases listed in
-`local.java_versions` in `terraform/minecraft/main.tf`, each mapped to the Java
+`local.java_versions` in each server stack's `main.tf`, each mapped to the Java
 major version it needs (from `javaVersion.majorVersion` in Mojang's version
 JSON). Add the new release there, then set `mc_version`. Any other value fails
 at plan time.
@@ -232,7 +231,7 @@ at plan time.
 release". An older client is refused with an "outdated" message.
 
 **Rolling back after cutover** loses anything played since. Stop the server,
-copy `_pre-upgrade/` back over the bucket root from an admin session, set
+copy `_pre-upgrade/` back over the server's folder from an admin session, set
 `mc_version` back to the old version (it needs a `local.java_versions` entry),
 and replace the instance. Keep `_pre-upgrade/` until the owner signs off, then
 delete it. A rebuild test replaces the instance, so `_pre-upgrade/` is the only
@@ -250,5 +249,4 @@ stopped, not deleted, and its disk is also in snapshot
 2. Start `mc-public`. It gets a new public IP, so point the `mc` record at it
    by hand.
 
-After cutover that path is gone, and the rollback is a rebuild from the bucket,
-using `_pre-rebuild/` if needed.
+After cutover that path is gone, and the rollback is a rebuild from the bucket.

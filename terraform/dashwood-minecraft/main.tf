@@ -6,6 +6,9 @@
 locals {
   name = "lv426-minecraft"
 
+  # Everything this server stores in the shared bucket lives under here.
+  prefix = "servers/${var.server_name}/"
+
   # Java major version each supported Minecraft release needs. Add a release
   # here before setting mc_version to it (see docs/minecraft.md).
   java_versions = {
@@ -36,7 +39,8 @@ module "ec2" {
   subnet_id          = data.aws_subnet.server.id
 
   user_data_base64 = base64gzip(templatefile("${path.module}/templates/user-data.sh.tftpl", {
-    bucket          = aws_s3_bucket.backup.id
+    bucket          = data.aws_s3_bucket.backup.id
+    prefix          = local.prefix
     mc_version      = var.mc_version
     java_xmx        = var.java_xmx
     java_major      = local.java_versions[var.mc_version]

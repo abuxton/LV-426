@@ -1,5 +1,5 @@
 variable "mc_version" {
-  description = "Minecraft server version to run. The jar minecraft_server.<version>.jar must exist in the backup bucket, and the version must be listed in local.java_versions."
+  description = "Minecraft server version to run. The jar minecraft_server.<version>.jar must exist in this server's backup folder, and the version must be listed in local.java_versions."
   type        = string
   default     = "26.4.1"
 
@@ -64,4 +64,21 @@ variable "dns_name" {
   description = "Host name for the server inside var.domain."
   type        = string
   default     = "mc"
+}
+
+variable "bucket" {
+  description = "Shared backup bucket, owned by terraform/aws. This server uses servers/<server_name>/ only."
+  type        = string
+  default     = "lv-426-minecraft-bucket"
+}
+
+variable "server_name" {
+  description = "This server's folder in the bucket (servers/<server_name>/). The world lives there: changing it points the next rebuild at a different (likely empty) folder."
+  type        = string
+  default     = "dashwood"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+$", var.server_name))
+    error_message = "server_name must be lower-case letters, digits and hyphens."
+  }
 }

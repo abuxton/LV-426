@@ -24,7 +24,7 @@ fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
-STACK=$ROOT/terraform/minecraft
+STACK=$ROOT/terraform/dashwood-minecraft
 OUT=$ROOT/tmp/drift-check
 UNITS=(minecraft.service minecraft.socket minecraft-backup.service minecraft-backup.timer)
 [[ -n "${TF_TOKEN_app_terraform_io:-}" ]] || die "set TF_TOKEN_app_terraform_io (HCP Terraform token)"
@@ -32,7 +32,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/rendered" "$OUT/live"
 
 log_info "rendering the bootstrap with the stack's current variables"
 vars='mc_version = var.mc_version, java_xmx = var.java_xmx, java_major = local.java_versions[var.mc_version], backup_interval = var.backup_interval'
-expr="jsonencode({ script = templatefile(\"templates/user-data.sh.tftpl\", { bucket = aws_s3_bucket.backup.id, $vars }), $vars })"
+expr="jsonencode({ script = templatefile(\"templates/user-data.sh.tftpl\", { bucket = data.aws_s3_bucket.backup.id, prefix = local.prefix, $vars }), $vars })"
 # terraform console reads one line at a time, so the expression is one line.
 rendered=$(cd "$STACK" && terraform console <<<"$expr")
 python3 -I - "$rendered" "$OUT" <<'EOF'

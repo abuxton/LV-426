@@ -5,8 +5,9 @@ Terraform for a small personal AWS estate:
 
 | Stack | What it manages |
 | --- | --- |
-| `terraform/minecraft` (workspace `lv-426-minecraft`) | The family Minecraft server, backed up to S3. See [docs/minecraft.md](docs/minecraft.md). |
-| `terraform/aws` (workspace `lv-426-aws`) | Route53 DNS for abcdevelopment.co.uk, including the Google mail records (live: never destroy), and the IaC login role and user. |
+| `terraform/dashwood-minecraft` (workspace `lv-426-dashwood-minecraft`) | The family Minecraft server (dashwood). See [docs/minecraft.md](docs/minecraft.md). |
+| `terraform/default-minecraft` (workspace `lv-426-default-minecraft`) | A second, clean-install Minecraft server. |
+| `terraform/aws` (workspace `lv-426-aws`) | Route53 DNS for abcdevelopment.co.uk, including the Google mail records (live: never destroy), the IaC login role and user, and the shared Minecraft backup bucket (one `servers/<name>/` folder per server). |
 
 ### Access in brief
 
@@ -15,8 +16,8 @@ Terraform for a small personal AWS estate:
 - Servers: SSM Session Manager only. No SSH keys, no port 22. Private ports
   are reached through SSM port forwarding, see
   [docs/ssm-port-forwarding.md](docs/ssm-port-forwarding.md).
-- State: HCP Terraform org `lv-426`, workspaces `lv-426-aws` and
-  `lv-426-minecraft`, local execution.
+- State: HCP Terraform org `lv-426`, workspaces `lv-426-aws`,
+  `lv-426-dashwood-minecraft` and `lv-426-default-minecraft`, local execution.
 
 ```bash
 aws sts get-caller-identity --profile lv426      # asks for the MFA code

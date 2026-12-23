@@ -3,8 +3,8 @@
 # run once by cloud-init on the instance's first boot.
 #
 # 1. Install Java and create the minecraft user.
-# 2. Restore the server directory from the backup bucket, unless it already
-#    holds a server (a re-run never overwrites a live world).
+# 2. Restore the server directory from its folder in the backup bucket, unless
+#    it already holds a server (a re-run never overwrites a live world).
 # 3. Install systemd units: the server, a FIFO for console commands, and a
 #    backup service + timer.
 # 4. Start the server; enable the backup timer only once it reports "Done".
@@ -13,6 +13,8 @@
 set -euo pipefail
 
 BUCKET="${bucket}"
+PREFIX="${prefix}"
+BACKUP="s3://$BUCKET/$PREFIX"
 MC_VERSION="${mc_version}"
 JAVA_XMX="${java_xmx}"
 JAVA_MAJOR="${java_major}"
@@ -42,13 +44,13 @@ install -d -o minecraft -g minecraft -m 0750 "$MC_HOME" "$MC_DIR"
 if [ -f "$MC_DIR/server.properties" ]; then
   log_info "server directory already populated; skipping restore"
 else
-  log_info "restoring s3://$BUCKET into $MC_DIR"
-  aws s3 sync "s3://$BUCKET" "$MC_DIR" --exclude '_pre-*' --only-show-errors
+  log_info "restoring $BACKUP into $MC_DIR"
+  aws s3 sync "$BACKUP" "$MC_DIR" --exclude '_pre-*' --only-show-errors
   log_success "restore complete: $(find "$MC_DIR" -type f | wc -l) files"
 fi
 
 if [ ! -f "$MC_DIR/$JAR" ]; then
-  log_error "$JAR not found in the backup; refusing to run a different version"
+  log_error "$JAR not found in $BACKUP; refusing to run a different version"
   exit 1
 fi
 if ! grep -q '^eula=true' "$MC_DIR/eula.txt" 2>/dev/null; then
@@ -67,8 +69,8 @@ EOF
 
 cat > /usr/local/bin/minecraft-backup <<EOF
 #!/usr/bin/env bash
-# Mirror the server directory to the backup bucket. Never deletes from the
-# bucket. While the server runs, world saving is paused for a consistent copy.
+# Mirror the server directory to its folder in the backup bucket. Never
+# deletes from the bucket. While the server runs, world saving is paused for a consistent copy.
 set -euo pipefail
 if [ "\$${SERVICE_RESULT:-success}" != "success" ]; then
   echo "server did not stop cleanly (\$SERVICE_RESULT); skipping backup"
@@ -82,8 +84,8 @@ if systemctl is-active --quiet minecraft.service; then
   /usr/local/bin/minecraft-cmd save-all flush
   sleep 10
 fi
-aws s3 sync "$MC_DIR" "s3://$BUCKET" --only-show-errors
-echo "backup to s3://$BUCKET complete (server running: \$running)"
+aws s3 sync "$MC_DIR" "$BACKUP" --only-show-errors
+echo "backup to $BACKUP complete (server running: \$running)"
 EOF
 chmod 0755 /usr/local/bin/minecraft-cmd /usr/local/bin/minecraft-backup
 
@@ -133,9 +135,9 @@ PrivateTmp=true
 WantedBy=multi-user.target
 EOF
 
-cat > /etc/systemd/system/minecraft-backup.service <<'EOF'
+cat > /etc/systemd/system/minecraft-backup.service <<EOF
 [Unit]
-Description=Back up the Minecraft server directory to S3
+Description=Back up the Minecraft server directory to $BACKUP
 
 [Service]
 Type=oneshot

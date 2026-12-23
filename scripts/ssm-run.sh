@@ -7,7 +7,7 @@
 #   ssm-run.sh [options] --install <local-file> <remote-path> [mode]
 #                                                            copy a file there (default mode 0750)
 # Options:
-#   -i, --instance ID   target instance (default: $INSTANCE, else the terraform/minecraft output)
+#   -i, --instance ID   target instance (default: $INSTANCE, else the terraform/dashwood-minecraft output)
 #   -t, --timeout SECS  how long the command may run (default: $TIMEOUT, else 600)
 #   -n, --dry-run       show what would be sent, send nothing
 #   -h, --help
@@ -51,7 +51,7 @@ done
 [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || die "timeout must be whole seconds"
 
 if [[ -z "$INSTANCE" ]]; then
-  INSTANCE=$(terraform -chdir="$REPO_ROOT/terraform/minecraft" output -raw instance_id 2>/dev/null) ||
+  INSTANCE=$(terraform -chdir="$REPO_ROOT/terraform/dashwood-minecraft" output -raw instance_id 2>/dev/null) ||
     die "no instance: set INSTANCE or pass --instance (terraform output needs TF_TOKEN_app_terraform_io)"
 fi
 
