@@ -121,8 +121,13 @@ scripts/minecraft-export.sh --world-zip   # into ./tmp/minecraft-export (or give
 The copy is the last backup. Backups run every 15 minutes while the server
 runs, and when it stops. Play only one copy at a time: worlds drift apart and
 can't be merged. To make a local copy the real one again, stop the cloud
-server, sync the folder back into the bucket from an admin session, then turn
-the server on.
+server, take a `_pre-*` safety copy (see Backups), sync the folder back into
+the bucket from an admin session, then rebuild the instance (see Rebuilding the
+server). Turning the stopped server back on isn't enough: it keeps its own
+disk, and its next backup would overwrite your copy in the bucket.
+
+To run a copy without Terraform, in single-player, on a home or local server,
+or with a hosting company, see [minecraft-restore.md](minecraft-restore.md).
 
 ## Backups
 
