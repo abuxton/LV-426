@@ -50,7 +50,7 @@ files: [terraform/aws/bucket.tf]
 tech: terraform/minecraft, EC2 t4g.medium, AL2023, Java 11, systemd, SSM, EIP, mc.abcdevelopment.co.uk
 needs: [backup, access]
 links: [dns]
-files: [terraform/dashwood-minecraft/**, terraform/default-minecraft/**, docs/minecraft.md, scripts/minecraft-upgrade.sh]
+files: [terraform/dashwood-minecraft/**, terraform/default-minecraft/**, docs/minecraft.md, docs/minecraft-restore.md, scripts/minecraft-upgrade.sh]
 - [x] Server rebuilds itself from the backup at version 1.16.5 {#server-build}
   by: claude
 - [x] Players join at mc.abcdevelopment.co.uk {#server-join}
@@ -91,6 +91,9 @@ files: [terraform/dashwood-minecraft/**, terraform/default-minecraft/**, docs/mi
   from: agent
   tech: import into lv-426-aws; dashwood root → servers/dashwood/ (copy, verify, rebuild, then owner-approved root delete)
   status: 2026-12-23 copy verified (2,669 objects, 1,135,549,517 bytes, keys/sizes/ETags match); bucket imported into lv-426-aws; dashwood rebuilt from servers/dashwood/ (i-06c3c08bb4ffccf73, 2,670 files, bucket matches), stopped again; pre-rebuild disk snapshot snap-03adb6bc35f2ea720
+- [x] Guide for running a copy of the world without Terraform: single-player, a home or local server, or a hosted server {#server-restore-guide}
+  by: claude
+  tech: docs/minecraft-restore.md; starts from the world zip made by scripts/minecraft-export.sh --world-zip
 - [ ] Delete the old copy of the dashwood world at the bucket root, once the owner approves {#bucket-root-cleanup}
   from: agent
   tech: admin role; delete every key not under servers/ after a final count/bytes check against servers/dashwood/; then snap-03adb6bc35f2ea720 can go too
